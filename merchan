@@ -1,0 +1,110 @@
+import streamlit as st
+import pandas as pd
+
+# ==============================
+# CONFIGURAÇÃO DA PÁGINA
+# ==============================
+st.set_page_config(
+    page_title="Mini Mercado Gestão",
+    page_icon="🛒",
+    layout="wide"
+)
+
+# ==============================
+# FUNÇÕES
+# ==============================
+def inicializar_estoque():
+    if "estoque" not in st.session_state:
+        st.session_state.estoque = pd.DataFrame(
+            columns=["ID", "Produto", "Categoria", "Quantidade", "Preço (R$)"]
+        )
+
+def adicionar_item(nome, cat, qtd, preco):
+    novo_item = pd.DataFrame([{
+        "ID": len(st.session_state.estoque) + 1,
+        "Produto": nome.title(),
+        "Categoria": cat,
+        "Quantidade": qtd,
+        "Preço (R$)": preco
+    }])
+    st.session_state.estoque = pd.concat(
+        [st.session_state.estoque, novo_item],
+        ignore_index=True
+    )
+
+def calcular_resumo(df):
+    total_itens = df["Quantidade"].sum()
+    valor_total = (df["Quantidade"] * df["Preço (R$)"]).sum()
+    return total_itens, valor_total
+
+# ==============================
+# INICIALIZAÇÃO
+# ==============================
+inicializar_estoque()
+
+# ==============================
+# TÍTULO
+# ==============================
+st.title("🛒 Gestão de Estoque")
+st.caption("Sistema simples estilo PDV para controle de produtos")
+
+# ==============================
+# SIDEBAR (CADASTRO)
+# ==============================
+st.sidebar.markdown("## ➕ Cadastrar Produto")
+
+with st.sidebar.form("cadastro_form", clear_on_submit=True):
+    nome = st.text_input("Nome do Produto")
+    cat = st.selectbox("Categoria", ["Bebidas", "Limpeza", "Alimentos", "Outros"])
+    qtd = st.number_input("Quantidade Inicial", min_value=0, step=1)
+    preco = st.number_input("Preço de Venda (R$)", min_value=0.0, format="%.2f")
+
+    submit = st.form_submit_button("Adicionar")
+
+    if submit:
+        if nome.strip() == "":
+            st.warning("⚠️ Digite o nome do produto!")
+        else:
+            adicionar_item(nome, cat, qtd, preco)
+            st.success(f"✅ '{nome}' adicionado com sucesso!")
+
+# ==============================
+# LAYOUT PRINCIPAL
+# ==============================
+col1, col2 = st.columns([3, 1])
+
+# 📦 TABELA
+with col1:
+    st.subheader("📦 Estoque Atual")
+
+    if st.session_state.estoque.empty:
+        st.info("Nenhum produto cadastrado ainda.")
+    else:
+        st.dataframe(
+            st.session_state.estoque,
+            use_container_width=True,
+            height=400
+        )
+
+# 📊 RESUMO
+with col2:
+    st.subheader("📊 Resumo")
+
+    total_itens, valor_total = calcular_resumo(st.session_state.estoque)
+
+    st.metric("Itens em Estoque", int(total_itens))
+    st.metric("Valor Total", f"R$ {valor_total:,.2f}")
+
+# ==============================
+# DOWNLOAD
+# ==============================
+st.divider()
+
+csv = st.session_state.estoque.to_csv(index=False).encode("utf-8")
+
+st.download_button(
+    label="📥 Baixar Backup (CSV)",
+    data=csv,
+    file_name="estoque.csv",
+    mime="text/csv"
+)
